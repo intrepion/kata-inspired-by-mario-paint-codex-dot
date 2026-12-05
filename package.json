@@ -7,9 +7,12 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5224 --strictPort",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage.enabled=true --coverage.provider=istanbul --coverage.include=src/main.ts --coverage.include=src/model.ts --coverage.reporter=text --coverage.reporter=text-summary"
   },
   "devDependencies": {
+    "@vitest/coverage-istanbul": "5.1.0",
+    "jsdom": "29.1.1",
     "prettier": "^3.9.10",
     "typescript": "^7.0.2",
     "vite": "^8.3.5",
