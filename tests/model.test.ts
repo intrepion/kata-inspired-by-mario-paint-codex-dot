@@ -84,3 +84,41 @@ it("keeps the most recent thirty reversible changes", () => {
   for (let i = 0; i < 30; i++) expect(h.undo()).toBeDefined();
   expect(h.undo()).toBeUndefined();
 });
+
+it("keeps fill inputs intact when outside the grid or applying the same color", () => {
+  const grid = [0, 1, 1, 0];
+  for (const [x, y, color] of [
+    [-1, 0, 2],
+    [0, 0, 0],
+  ]) {
+    const result = fill(grid, 2, 2, x!, y!, color!);
+    expect(result).toEqual(grid);
+    expect(result).not.toBe(grid);
+  }
+});
+
+it("rejects scalar saves, oversized chords and duplicate pitches", () => {
+  for (const raw of ["null", "5", '"project"'])
+    expect(() => decode(raw)).toThrow("Invalid project");
+  const p = createProject();
+  p.notes = [0, 1, 2, 3].map((pitch) => ({ beat: 0, pitch, voice: 0 }));
+  expect(() => decode(encode(p))).toThrow("Invalid notes");
+  p.notes = [
+    { beat: 1, pitch: 2, voice: 0 },
+    { beat: 1, pitch: 2, voice: 2 },
+  ];
+  expect(() => decode(encode(p))).toThrow("Invalid notes");
+});
+
+it("clears painting without clearing its companion rooms", () => {
+  const p = createProject();
+  p.painting[0] = 3;
+  p.frames[0]![0] = 5;
+  p.notes = [{ beat: 0, pitch: 2, voice: 1 }];
+  const next = clearRoom(p, "paint");
+  expect(next.painting.every((pixel) => pixel === 0)).toBe(true);
+  expect(p.painting[0]).toBe(3);
+  expect(next.frames).toEqual(p.frames);
+  expect(next.stamps).toEqual(p.stamps);
+  expect(next.notes).toEqual(p.notes);
+});

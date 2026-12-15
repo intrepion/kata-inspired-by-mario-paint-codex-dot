@@ -361,3 +361,65 @@ it("stops playback on visibility loss and does not restart a canceled audio requ
   await settle();
   expect(message()).toMatch(/Visual playback only/);
 });
+
+it("keeps no-op strokes out of undo and treats a dragged eraser as one edit", async () => {
+  await studio(encode(createProject()));
+  expect($("#undo").disabled).toBe(true);
+  $("#undo").onclick();
+  tool("erase");
+  dot(10, 10);
+  expect($("#undo").disabled).toBe(true);
+  tool("pen");
+  click("[data-color='3']");
+  pointer("pointerdown", 10, 10);
+  pointer("pointermove", 14, 10);
+  pointer("pointerup");
+  const painted = project();
+  expect(painted.painting.slice(10 * W + 10, 10 * W + 15)).toEqual([
+    3, 3, 3, 3, 3,
+  ]);
+  tool("erase");
+  pointer("pointerdown", 10, 10);
+  pointer("pointermove", 14, 10);
+  pointer("pointercancel");
+  expect(project().painting.slice(10 * W + 10, 10 * W + 15)).toEqual([
+    0, 0, 0, 0, 0,
+  ]);
+  click("#undo");
+  expect(project()).toEqual(painted);
+  click("#clear");
+  expect($("#confirm-title").textContent).toBe("Clear this picture?");
+  click("#cancel-clear");
+  expect(project()).toEqual(painted);
+});
+
+it("does not edit during playback and stops scheduling notes if audio suspends", async () => {
+  const initial = createProject();
+  initial.notes = [0, 1, 2].map((beat) => ({ beat, pitch: beat, voice: 0 }));
+  await studio(encode(initial));
+  mode("music");
+  dot(65, 220);
+  const score = project();
+  click("#play");
+  await settle();
+  expect(audioEvents).toContainEqual(["sine", 261.63]);
+  $("#undo").onclick();
+  $("#clear").onclick();
+  expect($("#confirm").open).toBe(false);
+  expect(project()).toEqual(score);
+  document.dispatchEvent(new window.Event("visibilitychange"));
+  expect($("#play").textContent).toMatch(/Stop/);
+  audioState = "suspended";
+  vi.advanceTimersByTime(520);
+  expect(audioEvents).not.toContainEqual(["sine", 293.66]);
+  keydown("Escape");
+  expect($("#play").textContent).toMatch(/Play/);
+  click("#undo");
+  expect(project()).toEqual(initial);
+  audioResume = async () => {};
+  click("#play");
+  await settle();
+  vi.advanceTimersByTime(520);
+  expect(message()).toMatch(/Visual playback only/);
+  expect(audioEvents).not.toContainEqual(["sine", 293.66]);
+});
